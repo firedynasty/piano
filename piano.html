@@ -1,0 +1,930 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JS Piano with Sequence Input</title>
+  <style>
+    html {
+      background: #000;
+      font-family: 'Noto Serif', serif;
+      -webkit-font-smoothing: antialiased;
+      text-align: center;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+    }
+
+    video#bgvid { 
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      min-width: 100%;
+      min-height: 100%;
+      width: auto;
+      height: auto;
+      z-index: -100;
+      transform: translateX(-50%) translateY(-50%);
+      background-size: cover; 
+    }
+
+    header {
+      position: relative;
+      margin: 30px 0;
+    }
+
+    header:after {
+      content: '';
+      width: 460px;
+      height: 15px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+      display: inline-block;
+      text-align: center;
+    }
+
+    h1 {
+      color: #fff;
+      font-size: 50px;
+      font-weight: 400;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin: 0;
+    }
+
+    h2 {
+      color: #fff;
+      font-size: 24px;
+      font-style: italic;
+      font-weight: 400;
+      margin: 0 0 30px;
+    }
+
+    .nowplaying {
+      font-size: 120px;
+      line-height: 1;
+      color: #eee;
+      text-shadow: 0 0 5rem #028ae9;
+      transition: all .07s ease;
+      min-height: 120px;
+    }
+
+    .keys {
+      display: block;
+      width: 100%;
+      height: 350px;
+      max-width: 880px;
+      position: relative;
+      margin: 40px auto 0;
+      cursor: none;
+    }
+
+    .key {
+      position: relative;
+      border: 4px solid black;
+      border-radius: .5rem;
+      transition: all .07s ease;
+      display: block;
+      box-sizing: border-box;
+      z-index: 2;
+    }
+
+    .key:not(.sharp) {
+      float: left;
+      width: 10%;
+      height: 100%;
+      background: rgba(255, 255, 255, .8);    
+    }
+
+    .key.sharp {
+      position: absolute;
+      width: 6%;
+      height: 60%;
+      background: #000;
+      color: #eee;
+      top: 0;
+      z-index: 3;
+    }
+
+    .key[data-key="87"] {
+      left: 7%;
+    }
+
+    .key[data-key="69"] {
+      left: 17%;
+    }
+
+    .key[data-key="84"] {
+      left: 37%;
+    }
+
+    .key[data-key="89"] {
+      left: 47%;
+    }
+
+    .key[data-key="85"] {
+      left: 57%;    
+    }
+
+    .key[data-key="79"] {
+      left: 77%;    
+    }
+
+    .key[data-key="80"] {
+      left: 87%;    
+    }
+
+    .playing {
+      transform: scale(.95);
+      border-color: #028ae9;
+      box-shadow: 0 0 1rem #028ae9;
+    }
+
+    .hints {
+      display: block;
+      width: 100%;
+      opacity: 0;
+      position: absolute;
+      bottom: 7px;
+      transition: opacity .3s ease-out;
+      font-size: 20px;
+    }
+
+    .keys:hover .hints {
+      opacity: 1;
+    }
+
+    /* Sequence input styles */
+    .sequence-container {
+      margin: 30px auto;
+      max-width: 805px;
+      width: 100%;
+      text-align: left; /* Left-align all content in the container */
+    }
+
+    .sequence-input {
+      background: rgba(255, 255, 255, 0.8);
+      border: 2px solid #028ae9;
+      padding: 10px 15px;
+      font-size: 18px;
+      border-radius: 4px;
+      width: 80%;
+      margin-right: 10px;
+    }
+
+    .play-btn {
+      background: #028ae9;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      font-size: 18px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+
+    .play-btn:hover {
+      background: #0279d0;
+    }
+
+    .cMajor-btn {
+      background: #02c58a;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      font-size: 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+      margin-right: 10px;
+    }
+
+    .cMajor-btn:hover {
+      background: #01a673;
+    }
+    
+    .cMajorBackwards-btn {
+      background: #c58a02;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      font-size: 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+      margin-right: 15px;
+    }
+
+    .cMajorBackwards-btn:hover {
+      background: #a67301;
+    }
+    
+    .stop-btn {
+      background: #dc3545;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      font-size: 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+      margin-right: 15px;
+      display: none;
+    }
+
+    .stop-btn:hover {
+      background: #c82333;
+    }
+    
+    .toggle-container {
+      display: inline-flex;
+      align-items: center;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+      margin-left: 15px;
+    }
+
+    .toggle-container input {
+      margin-right: 8px;
+    }
+
+    .note-instructions {
+      margin: 20px auto;
+      max-width: 805px;
+      background-color: rgba(0, 0, 0, 0.6);
+      border-radius: 8px;
+      padding: 15px;
+      color: white;
+      text-align: left;
+    }
+    
+    .note-instructions p {
+      margin: 8px 0;
+      font-size: 16px;
+    }
+    
+    .note-instructions ul {
+      margin: 8px 0;
+      padding-left: 25px;
+    }
+    
+    .note-instructions li {
+      margin: 5px 0;
+      font-size: 15px;
+    }
+    
+    .toggle-text {
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    /* Dropdown styles */
+    .sequence-dropdown {
+      background: rgba(255, 255, 255, 0.8);
+      border: 2px solid #028ae9;
+      padding: 9px 15px;
+      font-size: 18px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    
+    .sequence-dropdown:focus {
+      outline: none;
+      border-color: #0279d0;
+    }
+    
+    /* New styles for dropdown container */
+    .dropdown-container {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 15px;
+      justify-content: flex-start;
+    }
+    
+    /* Input and button containers with consistent spacing */
+    .input-container, .controls-container {
+      margin-bottom: 15px;
+    }
+
+    /* Radio button styles */
+    .radio-container {
+      display: inline-flex;
+      align-items: center;
+      color: white;
+      font-size: 16px;
+      margin-left: 15px;
+    }
+
+    .radio-container input[type="radio"] {
+      margin-right: 8px;
+    }
+
+    .radio-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-left: 15px;
+    }
+
+    /* Timer display */
+    .timer-display {
+      color: #028ae9;
+      font-size: 18px;
+      font-weight: bold;
+      margin-left: 15px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <section id="wrap">
+    <header>
+      <h1>JS Piano</h1>
+      <h2>Use your keyboard or type a sequence. Use _ for rests and = for holds. Hover for hints.</h2>
+      
+      <!-- Note instructions -->
+      <div class="note-instructions">
+        <p>When using note names, you can play two octaves:</p>
+        <ul>
+          <li>First octave: C, C#, D, D#, E, F, F#, G, G#, A, A#, B</li>
+          <li>Second octave: C2, C#2, D2, D#2, E2</li>
+        </ul>
+        <p>For accuracy, use comma-separated notes: "G,_,D,G,_,D"</p>
+        <p>Use _ for rests and = for sustaining notes: "G,=,=" holds G for 3 beats</p>
+      </div>
+    </header>
+    <section id="main">
+      <div class="nowplaying"></div>
+      
+      <!-- Sequence input -->
+      <div class="sequence-container">
+        <!-- Dropdowns container -->
+        <div class="dropdown-container">
+          <select class="sequence-dropdown" id="sequenceDropdown">
+            <option value="">Select a sequence</option>
+            <!-- Options will be generated by JavaScript -->
+          </select>
+          
+          <!-- New repeating notes dropdown -->
+          <select class="sequence-dropdown" id="repeaterDropdown">
+            <option value="">Repeating Notes</option>
+            <!-- Options will be generated by JavaScript -->
+          </select>
+        </div>
+        
+        <div class="input-container">
+          <input type="text" class="sequence-input" id="sequenceInput" placeholder="Enter notes (e.g., G,_,D,G,=,= or C,D,E,F#)" />
+          <button class="play-btn" id="playSequence">Play</button>
+        </div>
+        
+        <div class="controls-container">
+          <button class="cMajor-btn" id="playCMajor">Play C Major Scale</button>
+          <button class="cMajorBackwards-btn" id="playCMajorBackwards">Play 5 Notes Up & Down</button>
+          <button class="stop-btn" id="stopRepeat">Stop Repeat</button>
+          
+          <div class="radio-group">
+            <label class="radio-container">
+              <input type="radio" name="repeatMode" value="once" checked>
+              <span class="toggle-text">Play Once</span>
+            </label>
+            <label class="radio-container">
+              <input type="radio" name="repeatMode" value="repeat">
+              <span class="toggle-text">Repeat for 5 Minutes</span>
+            </label>
+          </div>
+          
+          <span class="timer-display" id="timerDisplay"></span>
+          
+          <label class="toggle-container">
+            <input type="checkbox" id="notationToggle">
+            <span class="toggle-text">Use Note Names (C, D, F#)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="keys">
+        <div data-key="65" class="key" data-note="C">
+            <span class="hints">A</span>
+        </div>
+        <div data-key="87" class="key sharp" data-note="C#">
+            <span class="hints">W</span>
+        </div>
+        <div data-key="83" class="key" data-note="D">
+            <span class="hints">S</span>
+        </div>
+        <div data-key="69" class="key sharp" data-note="D#">
+            <span class="hints">E</span>
+        </div>
+        <div data-key="68" class="key" data-note="E">
+            <span class="hints">D</span>
+        </div>
+        <div data-key="70" class="key" data-note="F">
+            <span class="hints">F</span>
+        </div>
+        <div data-key="84" class="key sharp" data-note="F#">
+            <span class="hints">T</span>
+        </div>
+        <div data-key="71" class="key" data-note="G">
+            <span class="hints">G</span>
+        </div>
+        <div data-key="89" class="key sharp" data-note="G#">
+            <span class="hints">Y</span>
+        </div>
+        <div data-key="72" class="key" data-note="A">
+            <span class="hints">H</span>
+        </div>
+        <div data-key="85" class="key sharp" data-note="A#">
+            <span class="hints">U</span>
+        </div>
+        <div data-key="74" class="key" data-note="B">
+            <span class="hints">J</span>
+        </div>
+        <div data-key="75" class="key" data-note="C">
+            <span class="hints">K</span>
+        </div>
+        <div data-key="79" class="key sharp" data-note="C#">
+            <span class="hints">O</span>
+        </div>
+        <div data-key="76" class="key" data-note="D">
+            <span class="hints">L</span>
+        </div>
+        <div data-key="80" class="key sharp" data-note="D#">
+            <span class="hints">P</span>
+        </div>
+        <div data-key="186" class="key" data-note="E">
+            <span class="hints">;</span>
+        </div>
+      </div>
+
+      <!-- Audio elements -->
+      <audio data-key="65" src="https://carolinegabriel.com/demo/js-keyboard/sounds/040.wav"></audio>
+      <audio data-key="87" src="https://carolinegabriel.com/demo/js-keyboard/sounds/041.wav"></audio>
+      <audio data-key="83" src="https://carolinegabriel.com/demo/js-keyboard/sounds/042.wav"></audio>
+      <audio data-key="69" src="https://carolinegabriel.com/demo/js-keyboard/sounds/043.wav"></audio>
+      <audio data-key="68" src="https://carolinegabriel.com/demo/js-keyboard/sounds/044.wav"></audio>
+      <audio data-key="70" src="https://carolinegabriel.com/demo/js-keyboard/sounds/045.wav"></audio>
+      <audio data-key="84" src="https://carolinegabriel.com/demo/js-keyboard/sounds/046.wav"></audio>
+      <audio data-key="71" src="https://carolinegabriel.com/demo/js-keyboard/sounds/047.wav"></audio>
+      <audio data-key="89" src="https://carolinegabriel.com/demo/js-keyboard/sounds/048.wav"></audio>
+      <audio data-key="72" src="https://carolinegabriel.com/demo/js-keyboard/sounds/049.wav"></audio>
+      <audio data-key="85" src="https://carolinegabriel.com/demo/js-keyboard/sounds/050.wav"></audio>
+      <audio data-key="74" src="https://carolinegabriel.com/demo/js-keyboard/sounds/051.wav"></audio>
+      <audio data-key="75" src="https://carolinegabriel.com/demo/js-keyboard/sounds/052.wav"></audio>
+      <audio data-key="79" src="https://carolinegabriel.com/demo/js-keyboard/sounds/053.wav"></audio>
+      <audio data-key="76" src="https://carolinegabriel.com/demo/js-keyboard/sounds/054.wav"></audio>
+      <audio data-key="80" src="https://carolinegabriel.com/demo/js-keyboard/sounds/055.wav"></audio>
+      <audio data-key="186" src="https://carolinegabriel.com/demo/js-keyboard/sounds/056.wav"></audio>
+    </section>
+  </section>
+  <div style="background: #000; position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -101;"></div>
+
+  <script>
+    // Dropdown sequences for presets
+    const forDropdown = {
+      'eine1' : 'G,D,G,D,G,D,G,B,D2',
+      'eine2' : 'C2,_,A,C2,A,C2,A,F#,A,D'
+    };
+
+    // Create a nice display name for each sequence
+    const displayNames = {
+      'eine1': 'Eine Kleine Nachtmusik (Stanza 1)',
+      'eine2': 'Eine Kleine Nachtmusik (Stanza 2)'
+    };
+    
+    // New repeating notes sequences
+    const repeatingNotes = {
+      'repeatC': 'C,C,C,C,C,C,C,C,C,C',
+      'repeatD': 'D,D,D,D,D,D,D,D,D,D',
+      'repeatE': 'E,E,E,E,E,E,E,E,E,E',
+      'repeatF': 'F,F,F,F,F,F,F,F,F,F',
+      'repeatFsharp': 'F#,F#,F#,F#,F#,F#,F#,F#,F#,F#',
+      'repeatG': 'G,G,G,G,G,G,G,G,G,G',
+      'repeatA': 'A,A,A,A,A,A,A,A,A,A'
+    };
+    
+    // Display names for repeating notes
+    const repeaterDisplayNames = {
+      'repeatC': 'C (Repeated)',
+      'repeatD': 'D (Repeated)',
+      'repeatE': 'E (Repeated)',
+      'repeatF': 'F (Repeated)',
+      'repeatFsharp': 'F# (Repeated)',
+      'repeatG': 'G (Repeated)',
+      'repeatA': 'A (Repeated)'
+    };
+    
+    // Keyboard mapping
+    const keyMap = {
+      'A': 65, 'W': 87, 'S': 83, 'E': 69, 'D': 68,
+      'F': 70, 'T': 84, 'G': 71, 'Y': 89, 'H': 72,
+      'U': 85, 'J': 74, 'K': 75, 'O': 79, 'L': 76,
+      'P': 80, ';': 186
+    };
+    
+    // Musical note to key mapping
+    const noteToKeyMap = {
+      'C': 'A',
+      'C#': 'W', 'DB': 'W',
+      'D': 'S',
+      'D#': 'E', 'EB': 'E',
+      'E': 'D',
+      'F': 'F',
+      'F#': 'T', 'GB': 'T',
+      'G': 'G',
+      'G#': 'Y', 'AB': 'Y',
+      'A': 'H',
+      'A#': 'U', 'BB': 'U',
+      'B': 'J',
+      'C2': 'K',
+      'C#2': 'O', 'DB2': 'O',
+      'D2': 'L',
+      'D#2': 'P', 'EB2': 'P',
+      'E2': ';'
+    };
+
+    // C Major Scale key sequence (keyboard keys)
+    const cMajorScaleKeys = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K'];
+    
+    // C Major Scale using note names
+    const cMajorScaleNotes = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C2'];
+    
+    // First five notes of C Major Scale (keyboard keys)
+    const cMajorFiveKeys = ['A', 'S', 'D', 'F', 'G'];
+    
+    // First five notes of C Major Scale using note names
+    const cMajorFiveNotes = ['C', 'D', 'E', 'F', 'G'];
+    
+    // Chromatic scale with sharps using note names
+    const chromaticScaleNotes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B', 'C2'];
+
+    // Repeat functionality variables
+    let repeatTimer = null;
+    let repeatStartTime = null;
+    let repeatIntervalId = null;
+    let currentSequenceTimeout = null;
+
+    const keys = document.querySelectorAll(".key"),
+          note = document.querySelector(".nowplaying"),
+          hints = document.querySelectorAll(".hints"),
+          sequenceInput = document.getElementById("sequenceInput"),
+          playSequenceBtn = document.getElementById("playSequence"),
+          playCMajorBtn = document.getElementById("playCMajor"),
+          playCMajorBackwardsBtn = document.getElementById("playCMajorBackwards"),
+          notationToggle = document.getElementById("notationToggle"),
+          sequenceDropdown = document.getElementById("sequenceDropdown"),
+          repeaterDropdown = document.getElementById("repeaterDropdown"),
+          stopRepeatBtn = document.getElementById("stopRepeat"),
+          timerDisplay = document.getElementById("timerDisplay");
+
+    // Function to populate both dropdowns
+    function populateDropdowns() {
+      // Populate the sequence dropdown
+      populateDropdown("sequenceDropdown", forDropdown, displayNames);
+      
+      // Populate the repeater dropdown
+      populateDropdown("repeaterDropdown", repeatingNotes, repeaterDisplayNames);
+    }
+    
+    // Generic function to populate a dropdown
+    function populateDropdown(dropdownId, dataObject, nameObject) {
+      // Get the dropdown element
+      const dropdown = document.getElementById(dropdownId);
+      
+      // Clear existing options except the first one
+      while (dropdown.options.length > 1) {
+        dropdown.remove(1);
+      }
+      
+      // Get all keys from the data object
+      const items = Object.keys(dataObject);
+      
+      // Sort keys alphabetically
+      items.sort();
+      
+      // Add each item to the dropdown
+      items.forEach(key => {
+        const option = document.createElement("option");
+        option.value = key;
+        // Use display name if available, otherwise use the key
+        option.textContent = nameObject[key] || key.charAt(0).toUpperCase() + key.slice(1);
+        dropdown.appendChild(option);
+      });
+    }
+    
+    // Call the function to populate the dropdowns
+    populateDropdowns();
+    
+    // Add event listeners for both dropdowns
+    sequenceDropdown.addEventListener("change", function() {
+      const selectedValue = this.value;
+      if (selectedValue && forDropdown[selectedValue]) {
+        sequenceInput.value = forDropdown[selectedValue];
+      }
+    });
+    
+    repeaterDropdown.addEventListener("change", function() {
+      const selectedValue = this.value;
+      if (selectedValue && repeatingNotes[selectedValue]) {
+        sequenceInput.value = repeatingNotes[selectedValue];
+      }
+    });
+
+    // Standard keyboard play function
+    function playNote(e) {
+      const audio = document.querySelector(`audio[data-key="${e.keyCode}"]`),
+            key = document.querySelector(`.key[data-key="${e.keyCode}"]`);
+
+      if (!key) return;
+
+      const keyNote = key.getAttribute("data-note");
+
+      key.classList.add("playing");
+      note.innerHTML = keyNote;
+      audio.currentTime = 0;
+      audio.play();
+    }
+
+    // Function to play a note by key character
+    function playNoteByChar(char) {
+      // If underscore, treat as rest
+      if (char === '_') {
+        note.innerHTML = 'REST';
+        return;
+      }
+      
+      // If equals sign, sustain the current note
+      if (char === '=') {
+        note.innerHTML = 'HOLD';
+        return;
+      }
+      
+      let keyChar = char;
+      
+      // If using note notation, convert to keyboard key
+      if (notationToggle.checked) {
+        // Handle multi-character notes (like C#, Eb, etc.)
+        if (char.length > 1 && "0123456789#B".includes(char[1])) {
+          // Try to find a 2-character note
+          const twoCharNote = char.slice(0, 2);
+          if (noteToKeyMap[twoCharNote]) {
+            keyChar = noteToKeyMap[twoCharNote];
+          } else if (char.length > 2) {
+            // Try to find a 3-character note (like C#2)
+            const threeCharNote = char.slice(0, 3);
+            if (noteToKeyMap[threeCharNote]) {
+              keyChar = noteToKeyMap[threeCharNote];
+            }
+          }
+        } else {
+          // Single character note
+          keyChar = noteToKeyMap[char] || char;
+        }
+      }
+      
+      const keyCode = keyMap[keyChar.toUpperCase()];
+      if (!keyCode) return;
+
+      const audio = document.querySelector(`audio[data-key="${keyCode}"]`),
+            key = document.querySelector(`.key[data-key="${keyCode}"]`);
+
+      if (!key) return;
+
+      const keyNote = key.getAttribute("data-note");
+
+      key.classList.add("playing");
+      note.innerHTML = keyNote;
+      audio.currentTime = 0;
+      audio.play();
+    }
+
+    // Play a sequence of notes with a delay between them
+    function playSequence(sequence, delay = 800) {
+      let index = 0;
+      
+      function playNext() {
+        if (index < sequence.length) {
+          playNoteByChar(sequence[index]);
+          index++;
+          currentSequenceTimeout = setTimeout(playNext, delay);
+        }
+      }
+      
+      playNext();
+    }
+
+    // Function to get selected repeat mode
+    function getRepeatMode() {
+      const repeatRadios = document.querySelectorAll('input[name="repeatMode"]');
+      for (let radio of repeatRadios) {
+        if (radio.checked) {
+          return radio.value;
+        }
+      }
+      return 'once'; // default
+    }
+
+    // Function to stop all repeating sequences
+    function stopRepeat() {
+      if (repeatTimer) {
+        clearTimeout(repeatTimer);
+        repeatTimer = null;
+      }
+      if (repeatIntervalId) {
+        clearInterval(repeatIntervalId);
+        repeatIntervalId = null;
+      }
+      if (currentSequenceTimeout) {
+        clearTimeout(currentSequenceTimeout);
+        currentSequenceTimeout = null;
+      }
+      
+      stopRepeatBtn.style.display = 'none';
+      timerDisplay.style.display = 'none';
+      repeatStartTime = null;
+    }
+
+    // Function to update timer display
+    function updateTimer() {
+      if (!repeatStartTime) return;
+      
+      const elapsed = Date.now() - repeatStartTime;
+      const remaining = Math.max(0, 300000 - elapsed); // 5 minutes in milliseconds
+      const minutes = Math.floor(remaining / 60000);
+      const seconds = Math.floor((remaining % 60000) / 1000);
+      
+      timerDisplay.textContent = `Time remaining: ${minutes}:${seconds.toString().padStart(2, '0')}`;
+      
+      if (remaining <= 0) {
+        stopRepeat();
+      }
+    }
+
+    // Function to start 5-minute repeat
+    function startFiveMinuteRepeat(sequence) {
+      stopRepeat(); // Clear any existing repeat
+      
+      repeatStartTime = Date.now();
+      stopRepeatBtn.style.display = 'inline-block';
+      timerDisplay.style.display = 'inline-block';
+      
+      // Update timer every second
+      repeatIntervalId = setInterval(updateTimer, 1000);
+      updateTimer(); // Initial update
+      
+      // Start playing the sequence
+      function playSequenceRepeatedly() {
+        if (repeatStartTime && (Date.now() - repeatStartTime < 300000)) { // 5 minutes
+          playSequence(sequence, 800);
+          
+          // Calculate time for this sequence (sequence length * 800ms per note + 1000ms pause)
+          const sequenceTime = sequence.length * 800 + 1000;
+          repeatTimer = setTimeout(playSequenceRepeatedly, sequenceTime);
+        } else {
+          stopRepeat();
+        }
+      }
+      
+      playSequenceRepeatedly();
+    }
+
+    // Play sequence button handler
+    playSequenceBtn.addEventListener("click", function() {
+      const sequence = sequenceInput.value;
+      if (sequence) {
+        if (notationToggle.checked) {
+          // Parse the sequence if using musical notation
+          const noteSequence = parseNoteSequence(sequence);
+          playSequence(noteSequence);
+        } else {
+          // Use the sequence directly if using keyboard keys
+          playSequence(sequence);
+        }
+      }
+    });
+    
+    // Parse a sequence of notes that may include multi-character notes
+    function parseNoteSequence(inputString) {
+      // Check if using comma-delimited format
+      if (inputString.includes(',')) {
+        return inputString.split(',').map(item => item.trim()).filter(item => item !== '');
+      }
+      
+      // Original parsing for space-separated or continuous format
+      const result = [];
+      let i = 0;
+      
+      while (i < inputString.length) {
+        // Skip spaces
+        if (inputString[i] === ' ') {
+          i++;
+          continue;
+        }
+        
+        // Check for rest
+        if (inputString[i] === '_') {
+          result.push('_');
+          i++;
+          continue;
+        }
+        
+        // Check for note name followed by # or b and optional octave number
+        if (i + 1 < inputString.length && "CDEFGAB".includes(inputString[i].toUpperCase())) {
+          if ("#B".includes(inputString[i+1].toUpperCase())) {
+            // We have a sharp/flat note
+            if (i + 2 < inputString.length && "0123456789".includes(inputString[i+2])) {
+              // We have an octave number too
+              result.push(inputString.slice(i, i+3));
+              i += 3;
+            } else {
+              // Just a sharp/flat note
+              result.push(inputString.slice(i, i+2));
+              i += 2;
+            }
+          } else if ("0123456789".includes(inputString[i+1])) {
+            // Just a note with octave number
+            result.push(inputString.slice(i, i+2));
+            i += 2;
+          } else {
+            // Just a regular note
+            result.push(inputString[i]);
+            i++;
+          }
+        } else {
+          // Regular character
+          result.push(inputString[i]);
+          i++;
+        }
+      }
+      
+      return result;
+    }
+
+    // Play C Major scale button handler
+    playCMajorBtn.addEventListener("click", function() {
+      if (notationToggle.checked) {
+        // Use musical notation for the scale
+        playSequence(chromaticScaleNotes, 800);
+      } else {
+        // Use keyboard keys for the scale
+        playSequence(cMajorScaleKeys, 800);
+      }
+    });
+    
+    // Play C Major 5 notes up and down button handler
+    playCMajorBackwardsBtn.addEventListener("click", function() {
+      const repeatMode = getRepeatMode();
+      
+      if (notationToggle.checked) {
+        // Create a sequence with first 5 notes of C Major scale going up and down
+        const upDownSequence = [...cMajorFiveNotes, ...cMajorFiveNotes.slice(0, -1).reverse()];
+        
+        if (repeatMode === 'repeat') {
+          startFiveMinuteRepeat(upDownSequence);
+        } else {
+          playSequence(upDownSequence, 800);
+        }
+      } else {
+        // Use keyboard keys for the scale
+        const upDownSequence = [...cMajorFiveKeys, ...cMajorFiveKeys.slice(0, -1).reverse()];
+        
+        if (repeatMode === 'repeat') {
+          startFiveMinuteRepeat(upDownSequence);
+        } else {
+          playSequence(upDownSequence, 800);
+        }
+      }
+    });
+
+    // Stop repeat button handler
+    stopRepeatBtn.addEventListener("click", stopRepeat);
+
+    // Enter key to play sequence
+    sequenceInput.addEventListener("keydown", function(e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        playSequenceBtn.click();
+      }
+    });
+    
+    // Initialize with notation toggle checked (using note names by default)
+    notationToggle.checked = true;
+    notationToggle.dispatchEvent(new Event('change'));
+
+    function removeTransition(e) {
+      if (e.propertyName !== "transform") return;
+      this.classList.remove("playing");
+    }
+
+    function hintsOn(e, index) {
+      e.setAttribute("style", "transition-delay:" + index * 50 + "ms");
+    }
+
+    hints.forEach(hintsOn);
+
+    keys.forEach(key => key.addEventListener("transitionend", removeTransition));
+
+    window.addEventListener("keydown", playNote);
+  </script>
+</body>
+</html>
